@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Title 40 — Clean Air Act Tabular Review</title>
+<style>
+:root {
+  --epa-blue: #005ea2;
+  --accent: #0050d8;
+  --success: #2e8540;
+  --warn: #ffbe2e;
+  --danger: #d54309;
+  --border: #d9d9d9;
+  --bg: #f6f6f6;
+  --white: #ffffff;
+  --text: #1b1b1b;
+  --muted: #71767a;
+  --radius: 4px;
+  --shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Header */
+header {
+  background: var(--epa-blue);
+  color: white;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  box-shadow: var(--shadow);
+}
+header h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+header small { font-size: 11px; opacity: 0.75; display: block; margin-top: 2px; }
+
+/* Status bar */
+#status-bar {
+  background: #1b1b1b;
+  color: white;
+  padding: 5px 20px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  transition: background 0.3s;
+}
+#status-bar.ready { background: var(--success); }
+#status-bar.error { background: var(--danger); }
+.progress-track {
+  flex: 0 0 160px;
+  height: 5px;
+  background: rgba(255,255,255,0.25);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--warn);
+  border-radius: 3px;
+  transition: width 0.4s;
+  width: 0%;
+}
+.spinner {
+  width: 12px; height: 12px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Toolbar */
+#toolbar {
+  padding: 10px 20px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.field {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  outline: none;
+}
+.field:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,80,216,0.15); }
+#search-input { width: 280px; }
+.btn {
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { opacity: 0.85; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-primary { background: var(--accent); color: white; }
+.btn-ghost { background: var(--border); color: var(--text); }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+#toolbar-right { margin-left: auto; display: flex; gap: 8px; }
+
+/* Column panel */
+#col-panel {
+  display: none;
+  background: #eef2fb;
+  border-bottom: 2px solid var(--accent);
+  padding: 12px 20px;
+  gap: 10px;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+#col-panel.open { display: flex; }
+#col-panel label { font-size: 11px; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.4px; }
+#col-query { flex: 1; }
+
+/* Main layout */
+#main { display: flex; flex: 1; overflow: hidden; }
+
+/* Table */
+#table-wrap { flex: 1; overflow: auto; min-width: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--white); }
+thead th {
+  background: var(--epa-blue);
+  color: white;
+  padding: 9px 14px;
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+thead th.dyn-col {
+  display: table-cell;
+}
+.th-inner { display: flex; align-items: center; gap: 6px; }
+.remove-col {
+  background: none; border: none; color: rgba(255,255,255,0.6);
+  cursor: pointer; font-size: 14px; line-height: 1; padding: 0;
+  flex-shrink: 0;
+}
+.remove-col:hover { color: white; }
+tbody tr { border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.1s; }
+tbody tr:hover { background: #eaf1fb; }
+tbody tr.selected { background: #d0e5f7; }
+td { padding: 8px 14px; vertical-align: top; }
+.mono { font-family: monospace; font-size: 12px; color: var(--muted); }
+.section-heading { font-weight: 500; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill {
+  display: inline-block; padding: 2px 8px; border-radius: 10px;
+  font-size: 11px; font-weight: 600;
+}
+.pill-ready { background: #e5f5e5; color: var(--success); }
+.pill-pending { background: #fff3e0; color: #e65100; }
+.pill-building { background: #e3f2fd; color: var(--accent); }
+.col-hit { font-size: 12px; line-height: 1.5; }
+.col-hit strong { color: var(--success); display: block; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.col-hit span { font-size: 11px; color: var(--muted); }
+.col-none { font-size: 12px; color: var(--muted); }
+
+/* Pagination */
+#pagination {
+  padding: 10px 20px;
+  display: flex; align-items: center; gap: 10px;
+  background: var(--white);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0; font-size: 13px;
+}
+#page-info { color: var(--muted); }
+
+/* Detail panel */
+#detail-panel {
+  width: 0;
+  background: var(--white);
+  border-left: 1px solid var(--border);
+  overflow: hidden;
+  transition: width 0.2s ease;
+  display: flex; flex-direction: column; flex-shrink: 0;
+}
+#detail-panel.open { width: 440px; }
+#detail-head {
+  padding: 12px 14px;
+  background: var(--epa-blue);
+  color: white;
+  display: flex; align-items: flex-start; gap: 8px;
+  flex-shrink: 0;
+}
+#detail-title { flex: 1; font-weight: 700; font-size: 13px; line-height: 1.4; }
+#detail-close {
+  background: none; border: none; color: white;
+  font-size: 20px; cursor: pointer; line-height: 1; padding: 0; flex-shrink: 0;
+}
+#detail-body { flex: 1; overflow-y: auto; padding: 14px; }
+.panel-section { margin-bottom: 18px; }
+.panel-section h3 {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.6px; color: var(--muted);
+  margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border);
+}
+#doc-text {
+  font-size: 12.5px; line-height: 1.75;
+  white-space: pre-wrap; word-break: break-word;
+}
+mark { border-radius: 2px; padding: 0 1px; }
+mark.hl-person { background: #fce8e6; }
+mark.hl-location { background: #e8f5e9; }
+mark.hl-date { background: #fff8e1; }
+mark.hl-term { background: #f3e5f5; }
+mark.hl-match { background: #fff9c4; border-bottom: 2px solid #f9a825; }
+.chip {
+  display: inline-block; margin: 2px; padding: 3px 9px;
+  border-radius: 12px; font-size: 12px;
+}
+.chip-person { background: #fce8e6; color: #c0392b; }
+.chip-location { background: #e8f5e9; color: #27ae60; }
+.chip-date { background: #fff8e1; color: #e65100; }
+.chip-term { background: #f3e5f5; color: #8e24aa; }
+.chip-other { background: #e8eaf6; color: #3949ab; }
+
+#loading-msg { text-align: center; padding: 40px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📋 Title 40 — Clean Air Act Tabular Review</h1>
+    <small>Powered by Isaacus ILGS Knowledge Graph · kanon-2-enricher · kanon-2-embedder</small>
+  </div>
+</header>
+
+<div id="status-bar">
+  <span class="spinner" id="spinner"></span>
+  <span id="status-text">Connecting…</span>
+  <div class="progress-track" id="progress-track" style="display:none">
+    <div class="progress-fill" id="progress-fill"></div>
+  </div>
+  <span id="progress-label"></span>
+</div>
+
+<div id="toolbar">
+  <input type="text" class="field" id="search-input" placeholder="🔍  Search part, section, or heading…" />
+  <select class="field" id="part-filter"><option value="">All Parts</option></select>
+  <div id="toolbar-right">
+    <button class="btn btn-primary" id="add-col-btn">+ Add Column</button>
+    <button class="btn btn-ghost" id="refresh-btn">↺ Refresh</button>
+  </div>
+</div>
+
+<div id="col-panel">
+  <div style="flex:1">
+    <label for="col-query">Natural language query</label>
+    <input type="text" class="field" id="col-query"
+           placeholder="e.g. What emission limits are set in this section?" />
+  </div>
+  <div>
+    <label for="col-type">Column type</label>
+    <select class="field" id="col-type">
+      <option value="span">Span — relevant text excerpt</option>
+      <option value="entity">Entity — extracted entities</option>
+    </select>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button class="btn btn-primary" id="run-col-btn">Run Query</button>
+    <button class="btn btn-ghost" id="cancel-col-btn">Cancel</button>
+  </div>
+</div>
+
+<div id="main">
+  <div id="table-wrap">
+    <table id="docs-table">
+      <thead><tr id="table-head">
+        <th>Part</th><th>Subpart</th><th>Section</th>
+        <th>Heading</th><th>Status</th>
+      </tr></thead>
+      <tbody id="table-body">
+        <tr><td colspan="5"><div id="loading-msg">Loading…</div></td></tr>
+      </tbody>
+    </table>
+    <div id="pagination">
+      <button class="btn btn-ghost btn-sm" id="prev-btn" disabled>← Prev</button>
+      <span id="page-info" style="color:var(--muted)">Page 1</span>
+      <button class="btn btn-ghost btn-sm" id="next-btn" disabled>Next →</button>
+      <span id="total-label" style="margin-left:auto;color:var(--muted)"></span>
+    </div>
+  </div>
+
+  <div id="detail-panel">
+    <div id="detail-head">
+      <div id="detail-title">Document</div>
+      <button id="detail-close">×</button>
+    </div>
+    <div id="detail-body">
+      <div class="panel-section" id="text-section">
+        <h3>Full Text</h3>
+        <div id="doc-text"></div>
+      </div>
+      <div class="panel-section" id="entities-section">
+        <h3>Entities</h3>
+        <div id="entities-body"></div>
+      </div>
+      <div class="panel-section" id="dates-section">
+        <h3>Dates</h3>
+        <div id="dates-body"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const PAGE = 50;
+let offset = 0;
+let total = 0;
+let docs = []; // current page
+let columns = {}; // colId -> {query, col_type}
+let selectedId = null;
+let pollTimer = null;
+let searchTimer = null;
+
+// ---- API -----------------------------------------------------------------
+
+async function get(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function post(path, body) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function del(path) {
+  const r = await fetch(path, {method: 'DELETE'});
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// ---- Status bar ----------------------------------------------------------
+
+async function refreshStatus() {
+  try {
+    const s = await get('/api/status');
+    applyStatus(s);
+    if (s.status === 'ready' || s.status === 'empty') {
+      clearPoll();
+    } else if (!pollTimer) {
+      pollTimer = setInterval(async () => {
+        try {
+          const s2 = await get('/api/status');
+          applyStatus(s2);
+          if (s2.status === 'ready' || s2.status === 'empty') {
+            clearPoll();
+            await loadDocs();
+          }
+        } catch (_) {}
+      }, 3000);
+    }
+  } catch (e) {
+    eid('status-text').textContent = 'Cannot reach server';
+    eid('status-bar').className = 'error';
+  }
+}
+
+function applyStatus(s) {
+  const bar = eid('status-bar');
+  const text = eid('status-text');
+  const spin = eid('spinner');
+  const track = eid('progress-track');
+  const fill = eid('progress-fill');
+  const label = eid('progress-label');
+
+  const {total: t, enriched: e, indexed: idx, status: st} = s;
+
+  if (st === 'ready') {
+    bar.className = 'ready';
+    text.textContent = `✓ ${t} documents loaded · ${idx} indexed`;
+    spin.style.display = 'none';
+    track.style.display = 'none';
+    label.textContent = '';
+  } else if (st === 'empty') {
+    bar.className = 'error';
+    text.textContent = 'No documents found — check ISAACUS_API_KEY and dataset config';
+    spin.style.display = 'none';
+    track.style.display = 'none';
+  } else {
+    bar.className = '';
+    spin.style.display = 'inline-block';
+    const pct = t > 0 ? Math.round((e / t) * 100) : 0;
+    text.textContent = 'Ingesting Title 40 —';
+    track.style.display = 'block';
+    fill.style.width = pct + '%';
+    label.textContent = `${e}/${t} enriched, ${idx} indexed`;
+  }
+}
+
+function clearPoll() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+// ---- Document table -------------------------------------------------------
+
+async function loadDocs() {
+  const search = eid('search-input').value.trim();
+  const part   = eid('part-filter').value;
+  try {
+    const data = await get(
+      `/api/docs?offset=${offset}&limit=${PAGE}` +
+      `&search=${enc(search)}&part=${enc(part)}`
+    );
+    docs = data.docs;
+    total = data.total;
+
+    populateParts(docs);
+
+    // Auto-backfill existing column queries for docs missing data
+    if (Object.keys(columns).length > 0) {
+      await backfillColumns();
+    }
+
+    renderHead();
+    renderBody();
+    renderPagination();
+  } catch (e) { console.error('loadDocs:', e); }
+}
+
+async function backfillColumns() {
+  for (const [colId, col] of Object.entries(columns)) {
+    const missing = docs.filter(
+      d => d.index_status === 'ready' && !d.columns?.[colId]
+    ).map(d => d.doc_id);
+    if (!missing.length) continue;
+    try {
+      const res = await post('/api/column-query', {
+        doc_ids: missing,
+        query: col.query,
+        col_type: col.col_type,
+        column_id: colId // reuse same ID so rows align
+      });
+      for (const r of (res.results || [])) {
+        const doc = docs.find(d => d.doc_id === r.doc_id);
+        if (doc) {
+          doc.columns = doc.columns || {};
+          doc.columns[colId] = {col_data: r.col_data};
+        }
+      }
+    } catch (e) { console.warn('backfill error for col', colId, e); }
+  }
+}
+
+function populateParts(pageDocs) {
+  const sel = eid('part-filter');
+  const existing = new Set([...sel.options].map(o => o.value));
+  for (const d of pageDocs) {
+    const p = d.metadata?.part || '';
+    if (p && !existing.has(p)) {
+      existing.add(p);
+      const o = document.createElement('option');
+      o.value = p; o.textContent = `Part ${p}`;
+      sel.appendChild(o);
+    }
+  }
+}
+
+function renderHead() {
+  const thead = eid('table-head');
+  thead.innerHTML = `
+    <th>Part</th><th>Subpart</th><th>Section</th>
+    <th>Heading</th><th>Status</th>
+  `;
+  for (const [colId, col] of Object.entries(columns)) {
+    const th = document.createElement('th');
+    th.className = 'dyn-col';
+    th.style.minWidth = '180px';
+    th.innerHTML = `
+      <div class="th-inner">
+        <span>${esc(col.query.substring(0, 38))}${col.query.length > 38 ? '…' : ''}</span>
+        <button class="remove-col" title="Remove column" data-col="${colId}">×</button>
+      </div>
+    `;
+    th.querySelector('.remove-col').addEventListener('click', e => {
+      e.stopPropagation();
+      delete columns[colId];
+      renderHead();
+      renderBody();
+    });
+    thead.appendChild(th);
+  }
+}
+
+function renderBody() {
+  const tbody = eid('table-body');
+  if (!docs.length) {
+    tbody.innerHTML = `<tr><td colspan="${5 + Object.keys(columns).length}" style="text-align:center;padding:40px;color:var(--muted)">No documents found</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = '';
+  for (const doc of docs) {
+    const tr = document.createElement('tr');
+    if (doc.doc_id === selectedId) tr.classList.add('selected');
+    const m = doc.metadata || {};
+    tr.innerHTML = `
+      <td class="mono">${esc(m.part || '—')}</td>
+      <td class="mono">${esc(m.subpart || '—')}</td>
+      <td class="mono">${esc(m.section || '—')}</td>
+      <td class="section-heading">${esc(m.heading || doc.file_name || '')}</td>
+      <td>${statusPill(doc)}</td>
+    `;
+    for (const [colId] of Object.entries(columns)) {
+      const td = document.createElement('td');
+      td.appendChild(colCell(doc, colId));
+      tr.appendChild(td);
+    }
+    tr.addEventListener('click', () => showDetail(doc.doc_id));
+    tbody.appendChild(tr);
+  }
+}
+
+function statusPill(doc) {
+  const s = doc.index_status;
+  const cls = s === 'ready' ? 'pill-ready' : s === 'building' ? 'pill-building' : 'pill-pending';
+  return `<span class="pill ${cls}">${s}</span>`;
+}
+
+function colCell(doc, colId) {
+  const col = columns[colId];
+  const entry = doc.columns?.[colId];
+  const frag = document.createDocumentFragment();
+  if (!entry || !entry.col_data?.length) {
+    const s = document.createElement('span');
+    s.className = 'col-none'; s.textContent = '—';
+    frag.appendChild(s);
+    return frag;
+  }
+  const data = entry.col_data;
+  const div = document.createElement('div');
+  if (col.col_type === 'span') {
+    const top = data[0];
+    div.className = 'col-hit';
+    div.innerHTML = `
+      <strong>${esc((top.text || '').substring(0, 110))}</strong>
+      <span>score ${(top.score || 0).toFixed(3)} · ${data.length} match${data.length !== 1 ? 'es' : ''}</span>
+    `;
+  } else {
+    div.className = 'col-hit';
+    const names = data.slice(0, 4).join(', ');
+    div.innerHTML = `<strong>${esc(names)}${data.length > 4 ? ` +${data.length - 4}` : ''}</strong>`;
+  }
+  frag.appendChild(div);
+  return frag;
+}
+
+function renderPagination() {
+  const page = Math.floor(offset / PAGE) + 1;
+  const pages = Math.ceil(total / PAGE) || 1;
+  eid('page-info').textContent = `Page ${page} / ${pages}`;
+  eid('total-label').textContent = `${total} section${total !== 1 ? 's' : ''}`;
+  eid('prev-btn').disabled = offset === 0;
+  eid('next-btn').disabled = offset + PAGE >= total;
+}
+
+// ---- Column query ---------------------------------------------------------
+
+async function runColumnQuery() {
+  const query = eid('col-query').value.trim();
+  const colType = eid('col-type').value;
+  if (!query) { eid('col-query').focus(); return; }
+
+  const btn = eid('run-col-btn');
+  btn.textContent = 'Running…'; btn.disabled = true;
+  try {
+    const ready = docs.filter(d => d.index_status === 'ready');
+    if (!ready.length) {
+      alert('No indexed documents on this page yet. Wait for ingestion.');
+      return;
+    }
+    const res = await post('/api/column-query', {
+      doc_ids: ready.map(d => d.doc_id),
+      query,
+      col_type: colType
+    });
+    const colId = res.column_id;
+    columns[colId] = {query, col_type: colType};
+    for (const r of (res.results || [])) {
+      const doc = docs.find(d => d.doc_id === r.doc_id);
+      if (doc) {
+        doc.columns = doc.columns || {};
+        doc.columns[colId] = {col_data: r.col_data};
+      }
+    }
+    renderHead();
+    renderBody();
+    eid('col-panel').classList.remove('open');
+    eid('col-query').value = '';
+  } catch (e) {
+    alert('Column query failed: ' + e.message);
+  } finally {
+    btn.textContent = 'Run Query'; btn.disabled = false;
+  }
+}
+
+// ---- Detail panel ---------------------------------------------------------
+
+async function showDetail(docId) {
+  if (selectedId === docId) { closeDetail(); return; }
+  selectedId = docId;
+  renderBody();
+  eid('detail-panel').classList.add('open');
+  eid('detail-title').textContent = 'Loading…';
+  eid('doc-text').textContent = '';
+  eid('entities-body').innerHTML = '';
+  eid('dates-body').innerHTML = '';
+  try {
+    const rec = await get(`/api/docs/${docId}`);
+    const m = rec.metadata || {};
+    eid('detail-title').textContent =
+      [m.section ? `§${m.section}` : m.part ? `Part ${m.part}` : '',
+       m.heading || rec.file_name].filter(Boolean).join(' — ');
+    if (rec.document) {
+      renderText(rec.document);
+      renderEntities(rec.document);
+      renderDates(rec.document);
+    } else {
+      eid('doc-text').textContent =
+        rec.enrich_status === 'pending' ? 'Still processing…' : rec.text || '(no text)';
+    }
+  } catch (e) {
+    eid('detail-title').textContent = 'Error';
+    eid('doc-text').textContent = e.message;
+  }
+}
+
+function closeDetail() {
+  selectedId = null;
+  eid('detail-panel').classList.remove('open');
+  renderBody();
+}
+
+function renderText(doc) {
+  const text = doc.text || '';
+  const marks = [];
+  const addMarks = (entities, type, nameField) => {
+    for (const e of (entities || [])) {
+      const label = nameField ? text.substring(e[nameField]?.start, e[nameField]?.end) : (e.value || '');
+      for (const m of (e.mentions || [])) {
+        marks.push({start: m.start, end: m.end, type, label});
+      }
+    }
+  };
+  addMarks(doc.persons,   'person',   'name');
+  addMarks(doc.locations, 'location', 'name');
+  addMarks(doc.dates,     'date',     null);
+  addMarks(doc.terms,     'term',     'name');
+  marks.sort((a, b) => a.start - b.start);
+
+  let html = '', pos = 0;
+  for (const m of marks) {
+    if (m.start < pos || m.end > text.length || m.start >= m.end) continue;
+    html += esc(text.substring(pos, m.start));
+    html += `<mark class="hl-${m.type}" title="${esc(m.label || m.type)}">${esc(text.substring(m.start, m.end))}</mark>`;
+    pos = m.end;
+  }
+  html += esc(text.substring(pos));
+  eid('doc-text').innerHTML = html;
+}
+
+function renderEntities(doc) {
+  const text = doc.text || '';
+  const container = eid('entities-body');
+  container.innerHTML = '';
+  const items = [
+    ...(doc.persons   || []).map(p => ({name: text.substring(p.name?.start, p.name?.end), type: 'person',   role: p.role || p.type})),
+    ...(doc.locations || []).map(l => ({name: text.substring(l.name?.start, l.name?.end), type: 'location', role: l.type})),
+    ...(doc.terms     || []).map(t => ({name: text.substring(t.name?.start, t.name?.end), type: 'term',     role: null})),
+  ].filter(e => e.name && e.name.trim());
+  if (!items.length) { container.textContent = 'None found.'; return; }
+  for (const e of items) {
+    const chip = document.createElement('span');
+    chip.className = `chip chip-${e.type}`;
+    chip.title = e.role || e.type;
+    chip.textContent = e.name;
+    container.appendChild(chip);
+  }
+}
+
+function renderDates(doc) {
+  const container = eid('dates-body');
+  container.innerHTML = '';
+  const dates = doc.dates || [];
+  if (!dates.length) { container.textContent = 'None found.'; return; }
+  for (const d of dates) {
+    const chip = document.createElement('span');
+    chip.className = 'chip chip-date';
+    chip.title = d.type || 'date';
+    chip.textContent = d.value || '?';
+    container.appendChild(chip);
+  }
+}
+
+// ---- Utilities ------------------------------------------------------------
+
+function eid(id) { return document.getElementById(id); }
+function esc(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function enc(s) { return encodeURIComponent(s); }
+
+// ---- Events ---------------------------------------------------------------
+
+eid('add-col-btn').addEventListener('click', () => {
+  eid('col-panel').classList.toggle('open');
+  if (eid('col-panel').classList.contains('open')) eid('col-query').focus();
+});
+eid('cancel-col-btn').addEventListener('click', () => eid('col-panel').classList.remove('open'));
+eid('run-col-btn').addEventListener('click', runColumnQuery);
+eid('col-query').addEventListener('keydown', e => {
+  if (e.key === 'Enter') runColumnQuery();
+  if (e.key === 'Escape') eid('col-panel').classList.remove('open');
+});
+eid('refresh-btn').addEventListener('click', () => { loadDocs(); refreshStatus(); });
+eid('detail-close').addEventListener('click', closeDetail);
+eid('prev-btn').addEventListener('click', () => { offset = Math.max(0, offset - PAGE); loadDocs(); });
+eid('next-btn').addEventListener('click', () => { offset += PAGE; loadDocs(); });
+eid('search-input').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { offset = 0; loadDocs(); }, 400);
+});
+eid('part-filter').addEventListener('change', () => { offset = 0; loadDocs(); });
+
+// ---- Init -----------------------------------------------------------------
+
+(async () => {
+  await refreshStatus();
+  await loadDocs();
+})();
+</script>
+</body>
+</html>
